@@ -1,4 +1,4 @@
-# Arquitetura — Projeto A (S3 + IAM Role)
+# Arquitetura — Projeto A (S3 + IAM Role + EC2/SSM)
 
 ## Visão textual
 
@@ -59,6 +59,50 @@ Referências oficiais:
 
 A role **não** participa da entrega pública do site. Ela demonstra o outro
 caminho de acesso ao mesmo bucket — acesso autenticado e de menor
-privilégio — para a Parte 2 da trilha, quando uma EC2 (Launch Template /
-User Data / SSM) vai consumir o conteúdo usando o Instance Profile, sem
-access keys gravadas em lugar nenhum.
+privilégio — consumido pela EC2 da Parte 2 via Instance Profile, sem
+access keys gravadas em lugar nenhum. Na Parte 2, a mesma role recebe
+também a política gerenciada `AmazonSSMManagedInstanceCore` (ver abaixo).
+
+## Parte 2 — EC2 + Launch Template + User Data + SSM
+
+```
+                 ┌────────────────────────────────────────────┐
+                 │        EC2 (Launch Template)               │
+                 │  Amazon Linux 2023 · t3.micro (lab)        │
+                 │  Instance Profile → role da Parte 1        │
+                 │  IMDSv2 obrigatório · volume gp3 cifrado   │
+                 │                                            │
+  Admin ──SSM──► │  Agente SSM (Session Manager)              │
+  (console/CLI)  │    └─ shell auditado, sem SSH/porta 22     │
+  sem porta de   │                                            │
+  entrada        │  User Data (1º boot):                      │
+                 │    ├─ instala httpd (responde só local)    │
+                 │    ├─ aws s3 cp → site da Parte 1          │
+                 │    └─ gera /confirmacao.html (aws s3 ls)   │
+                 │                                            │
+                 │  Security Group:                           │
+                 │    entrada: NENHUMA                        │
+                 │    saída: 443 (SSM/S3/pacotes)             │
+                 │           53 → DNS interno da VPC          │
+                 └──────────────────┬─────────────────────────┘
+                                    │ leitura autenticada (role)
+                                    ▼
+                        Bucket S3 da Parte 1 (mesmo bucket)
+```
+
+Decisões da Parte 2:
+
+| Decisão | Motivo |
+|---|---|
+| Acesso via **SSM Session Manager**, sem SSH | Sem porta 22, sem par de chaves, sem bastion; sessão auditável. Exige só a política gerenciada `AmazonSSMManagedInstanceCore` na role e saída HTTPS da instância. |
+| Security Group **sem regras de entrada** | O SSM não usa portas de entrada (a conexão parte da instância). O httpd responde só em `localhost` para validação via sessão. |
+| HTTP (80) público **omitido** de propósito | Exposição de site é papel do website endpoint do S3 (Parte 1) e, adiante, de um ALB com Target Group e Health Checks (Parte 3) — não de uma EC2 isolada de laboratório. |
+| AMI via **parâmetro público do SSM** | Sempre a imagem AL2023 mais recente, sem ID de AMI fixo/desatualizado no código. |
+| **IMDSv2 obrigatório** (hop limit 1) | Credenciais temporárias da role só acessíveis pela própria instância; mitiga SSRF e vazamento de metadados. |
+| IP público apenas por atribuição da subnet default | Necessário para o agente SSM alcançar os endpoints AWS num lab sem NAT/VPC endpoints. Sem portas de entrada, o IP não expõe serviço. |
+
+Referências oficiais:
+
+- Session Manager — pré-requisitos: https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-prerequisites.html
+- Políticas gerenciadas do Systems Manager: https://docs.aws.amazon.com/systems-manager/latest/userguide/security-iam-managed-policies.html
+- Launch Templates: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-launch-templates.html
