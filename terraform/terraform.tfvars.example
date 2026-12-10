@@ -1,0 +1,7 @@
+# Copie para terraform.tfvars e ajuste se quiser sair dos padrões.
+# O nome do bucket é gerado automaticamente (prefixo + ID da conta AWS),
+# portanto NÃO é necessário defini-lo aqui.
+
+aws_region   = "us-east-1"
+project_name = "aws-ug-projeto-a"
+environment  = "lab"
