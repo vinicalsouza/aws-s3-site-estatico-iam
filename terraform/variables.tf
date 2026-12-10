@@ -43,3 +43,14 @@ variable "noncurrent_version_expiration_days" {
   type        = number
   default     = 30
 }
+
+variable "instance_type" {
+  description = "Tipo da instância EC2 da Parte 2 (econômico, pensado para laboratório de curta duração)."
+  type        = string
+  default     = "t3.micro"
+
+  validation {
+    condition     = contains(["t2.micro", "t3.micro", "t3.small"], var.instance_type)
+    error_message = "instance_type deve ser um de: t2.micro, t3.micro, t3.small (tipos econômicos de laboratório)."
+  }
+}

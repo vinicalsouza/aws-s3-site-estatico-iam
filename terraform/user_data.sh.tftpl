@@ -1,0 +1,52 @@
+#!/bin/bash
+# ---------------------------------------------------------------------------
+# User Data — Parte 2 do Projeto A (AWS User Groups)
+#
+# Executado uma única vez, como root, no primeiro boot da instância:
+#   1. instala e sobe um servidor web simples (httpd);
+#   2. baixa o site da Parte 1 do bucket S3 usando as credenciais
+#      temporárias da IAM Role da instância (Instance Profile) — nenhuma
+#      access key gravada em arquivo ou no script;
+#   3. gera /confirmacao.html provando a leitura do bucket via role
+#      (lista os objetos que a instância conseguiu enxergar).
+#
+# O log completo desta execução fica em /var/log/cloud-init-output.log
+# (consulte via SSM Session Manager — ver README).
+# ---------------------------------------------------------------------------
+set -euxo pipefail
+
+BUCKET="${bucket_name}"
+WEBROOT="/var/www/html"
+
+# 1. Servidor web simples (o agente SSM já vem pré-instalado no AL2023).
+dnf -y install httpd
+systemctl enable --now httpd
+
+mkdir -p "$WEBROOT"
+
+# 2. Conteúdo do site da Parte 1, lido do S3 com a role da instância.
+aws s3 cp "s3://$BUCKET/index.html" "$WEBROOT/index.html"
+aws s3 cp "s3://$BUCKET/error.html" "$WEBROOT/error.html"
+
+# Metadados da instância (IMDSv2, com token) para a página de confirmação.
+TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" "http://169.254.169.254/latest/meta-data/instance-id")
+
+# 3. Página de confirmação do acesso ao bucket via IAM Role.
+{
+  echo '<!DOCTYPE html>'
+  echo '<html lang="pt-BR">'
+  echo '<head><meta charset="utf-8"><title>Confirmação — Parte 2 (EC2 + IAM Role)</title></head>'
+  echo '<body>'
+  echo '<h1>Parte 2 funcionando: EC2 leu o bucket S3 via IAM Role</h1>'
+  echo "<p>Instância: $INSTANCE_ID</p>"
+  echo "<p>Bucket: s3://$BUCKET</p>"
+  echo '<p>Objetos enxergados pela instância (aws s3 ls):</p>'
+  echo '<pre>'
+  aws s3 ls "s3://$BUCKET/"
+  echo '</pre>'
+  echo '</body>'
+  echo '</html>'
+} > "$WEBROOT/confirmacao.html"
+
+echo "User Data da Parte 2 concluído."
