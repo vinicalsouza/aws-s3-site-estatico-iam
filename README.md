@@ -234,3 +234,8 @@ aws s3api delete-objects --bucket "<nome-do-bucket>" \
 - SSM Session Manager — pré-requisitos e uso: https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-prerequisites.html
 - EC2 — Launch Templates: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-launch-templates.html
 - EC2 — IMDSv2: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html
+
+
+---
+
+© 2026 Vinícius Almendanha de Souza / Forja Tech — Todos os Direitos Reservados. Este repositório é uma demonstração de portfólio. O produto completo — pacote organizado com os projetos, guia prático e licença de uso para projetos próprios e de clientes — é o kit "Terraform AWS na Prática", disponível nas lojas oficiais. É proibida a revenda ou redistribuição do kit.
